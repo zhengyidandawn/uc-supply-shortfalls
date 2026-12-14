@@ -1,0 +1,11 @@
+method,selected,hits,pct
+hours_50,19,0,0.0
+hours_100,35,1,0.16672170768269687
+hours_200,57,1,0.16672170768269687
+event_severity,39,1,0.16672170768269687
+drought_mass,255,20,99.99999999999999
+dry_wind,9,0,0.0
+dry_solar,0,0,0.0
+dry_both,0,0,0.0
+flash_wind,3,0,0.0
+flash_solar,0,0,0.0

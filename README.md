@@ -1,6 +1,6 @@
 # Supply shortfalls after day-ahead unit commitment
 
-[Download the full replication archive (94.8 MB)](https://github.com/zhengyidandawn/uc-supply-shortfalls/releases/download/v1.0.0/Reproducibility_Materials.zip) · [Release v1.0.0](https://github.com/zhengyidandawn/uc-supply-shortfalls/releases/tag/v1.0.0) · [Reproduction guide](README.txt)
+[Download the full replication archive (95.2 MB)](https://raw.githubusercontent.com/zhengyidandawn/uc-supply-shortfalls/v1.1.0/Reproducibility_Materials.zip) · [Version v1.1.0](https://github.com/zhengyidandawn/uc-supply-shortfalls/tree/v1.1.0) · [Reproduction guide](README.txt)
 
 Which historical operating days account for the most unserved energy after generators have been scheduled? This repository accompanies *Assessing supply shortfalls after day-ahead unit commitment: Net load forecast errors versus ramps*.
 
@@ -12,12 +12,18 @@ The study compares net load forecast errors, unanticipated upward ramps and obse
 | Hourly scheduled headroom, intact fleet | 99.8% | 43.8% | 16.4% |
 | Hourly scheduled headroom, persistent outages | 65.5% | 35.0% | 13.2% |
 
-The last row pools ENS across 384 matched histories of generator failures and repairs. Ranking dates by the expected capacity deficit computed from scheduled capacities and forced outage rates increases the share to 71.5% in this case.
+The last row pools ENS across 384 matched histories of generator failures and repairs. The expected deficit from rated capacity covers 71.5% of pooled ENS. A zero-outage calculation with spare margin breaking ties covers 70.7%. Adding startup and shutdown limits to the availability calculation gives 71.9%. Its main benefit is in estimating severity. The mean absolute error against the daily average of 384 dispatch histories falls from 25.64 to 11.73 MWh at the base target.
+
+## New in v1.1.0
+
+- [Historical day selection](results/highs/reserve_level/evidence/family_capture.csv) includes high net load hours, residual load severity, renewable drought mass, eight functional depths, changes in adequacy and physical capacity comparisons. [The guide](README.txt) gives the source papers, adaptations and separate event counts.
+- [Hourly production limits](results/highs/reserve_level/evidence/transition_validation.csv) cover 27 schedules. [Outage estimates](results/highs/reserve_level/evidence/outage_approximation.csv) and [paired comparisons](results/highs/reserve_level/evidence/availability_ablation.csv) distinguish the effects of unit availability, tie breaking and transition limits.
+- [US origin counts](results/origin_flow.csv) reconcile 343,733 rolling records with 14,396 initialization records, 185 waiting records and 329,152 scored records. [Threshold checks](results/highs/reserve_level/evidence/warning_results.csv) report prospective warnings separately from retrospective rankings.
 
 ## Reproduce the comparison
 
-1. Download **[Reproducibility_Materials.zip](https://github.com/zhengyidandawn/uc-supply-shortfalls/releases/download/v1.0.0/Reproducibility_Materials.zip)** from the release. It contains the scripts, input series, unit schedules, failure histories and derived results. GitHub's automatic source archives contain the code and selected tables only.
-2. Compare the ZIP's SHA-256 digest with [the published checksum](Reproducibility_Materials.zip.sha256). Extract it into an empty folder. The enclosed `SHA256SUMS.txt` lists checksums for the 16,336 other files in the archive.
+1. Download **[Reproducibility_Materials.zip](https://raw.githubusercontent.com/zhengyidandawn/uc-supply-shortfalls/v1.1.0/Reproducibility_Materials.zip)** from this tag. It contains the scripts, input series, unit schedules, failure histories and derived results. The earlier [v1.0.0 release](https://github.com/zhengyidandawn/uc-supply-shortfalls/releases/tag/v1.0.0) is retained for version history.
+2. Compare the ZIP's SHA-256 digest with [the published checksum](Reproducibility_Materials.zip.sha256). Extract it into an empty folder. The enclosed `SHA256SUMS.txt` lists checksums for the 16,365 other files in the archive.
 3. Use Python 3.12 in a fresh environment. From the extracted folder, run the following commands to recompute the three hourly headroom tables from the saved schedules.
 
 ```text
@@ -25,7 +31,7 @@ python -m pip install -r requirements.txt
 python src/compare_hourly_headroom.py
 ```
 
-For the complete offline analysis and all ten figures, follow Section 2 of [README.txt](README.txt). Section 4 describes fresh optimization in a separate directory. The archived schedules allow the analysis to be repeated independently of differences in solver timing.
+For the complete offline analysis and all eleven figures, follow Section 2 of [README.txt](README.txt). Section 4 describes fresh optimization in a separate directory. The archived schedules allow the analysis to be repeated independently of differences in solver timing.
 
 ## Explore the results
 

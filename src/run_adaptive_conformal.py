@@ -80,10 +80,10 @@ def produce_window(frame: pd.DataFrame, region: str, horizon: int, alpha: float 
     eligible = regional.loc[np.isfinite(regional[[*FEATURES, target_column]]).all(axis=1)].copy()
     eligible = eligible.sort_values("timestamp_utc").reset_index(drop=True)
     target_ends = eligible["timestamp_utc"] + pd.Timedelta(hours=horizon)
-    first_test = eligible["timestamp_utc"].min().normalize() + pd.Timedelta(days=LOOKBACK_DAYS)
+    first_test = regional["timestamp_utc"].min().normalize() + pd.Timedelta(days=LOOKBACK_DAYS)
     windows = []
     cursor = first_test
-    last_time = eligible["timestamp_utc"].max()
+    last_time = regional["timestamp_utc"].max()
     while cursor + pd.Timedelta(days=TEST_DAYS) <= last_time:
         windows.append(cursor)
         cursor += pd.Timedelta(days=TEST_DAYS)
@@ -126,7 +126,6 @@ def produce_window(frame: pd.DataFrame, region: str, horizon: int, alpha: float 
             "timestamp_utc": index[test_idx].astype(str),
             "window_start_utc": start.isoformat(),
             "target_mw": y[test_idx],
-            "timestamp_utc": index[test_idx].astype(str),
             "region": region,
             "horizon_h": horizon,
             "history": np.full(len(test_idx), empirical_higher(y[cal_idx], alpha)),
@@ -279,7 +278,7 @@ def main() -> None:
             reserve = scored_group["adaptive_reserve_mw"].to_numpy(float)
             global_reserve = scored_group["global_calibration"].to_numpy(float)
             summary_rows.append({"region": region, "horizon_h": int(horizon), "gamma": args.gamma,
-                                 "warmup_n": len(initial), "n": len(scored_group),
+                                 "warmup_n": len(initial), "wait_n": scored_start, "n": len(scored_group),
                                  "coverage": float(np.mean(target <= reserve)),
                                  "mean_reserve_mw": float(reserve.mean()),
                                  "mean_shortage_mw": float(np.maximum(target - reserve, 0).mean()),
@@ -292,8 +291,11 @@ def main() -> None:
             "forecast_recomputed": args.recompute, "model": "same LightGBM quantile configuration as rolling study",
             "training_calibration_test_days": [700, 30, 30], "origin_rows": int(len(base)),
             "rolling_windows": int(base["window_start_utc"].nunique()),
-            "gamma": args.gamma, "initialization_n_per_area_horizon": int(
-                pd.DataFrame(summary_rows)["warmup_n"].iloc[0]),
+            "gamma": args.gamma, "initialization_n_per_area_horizon": {
+                f"{row['region']}_{row['horizon_h']}h": row['warmup_n'] for row in summary_rows},
+            "initialization_total": sum(row['warmup_n'] for row in summary_rows),
+            "excluded_while_waiting": sum(row['wait_n'] for row in summary_rows),
+            "first_scored_origin": "first eligible origin at or after the final initialization label release",
             "target_label_release": "timestamp_origin + horizon hours",
         }, indent=2), encoding="utf-8")
         print(f"Recomputed and evaluated {len(base)} matched origins across 20 groups.", flush=True)
@@ -317,7 +319,7 @@ def main() -> None:
         results.append({"region": region, "horizon_h": int(horizon), "gamma": args.gamma,
                         "warmup_n": args.warmup, "method": "adaptive_conformal_residual", **metrics})
     output = pd.DataFrame(results)
-    output.to_csv(RESULTS / "adaptive_conformal_window_metrics.csv", index=False)
+    output.to_csv(RESULTS / "auxiliary_fixed_warmup_metrics.csv", index=False)
     summary = {"elapsed_seconds": round(time.perf_counter() - started, 3), "gamma": args.gamma,
                "warmup_n": args.warmup, "group_count": len(output), "results": output.to_dict(orient="records"),
                "area_mean": output.groupby(["horizon_h"])[["coverage", "mean_reserve_mw", "mean_shortage_mw",

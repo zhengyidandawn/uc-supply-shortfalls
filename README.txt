@@ -1,6 +1,6 @@
 Assessing supply shortfalls after day-ahead unit commitment: Net load forecast errors versus ramps
 
-REPRODUCTION MATERIALS
+REPRODUCTION MATERIALS v1.1.0
 
 Work in an extracted copy, from the directory containing this file. The archive contains frozen inputs,
 scripts, schedules and analysis records. SHA256SUMS.txt covers every other entry, including this guide.
@@ -47,6 +47,9 @@ Use external_residual_load.py --download only for a separate download; no weekly
 Run these commands in order. They overwrite derived results, not the archived schedules. For a short check
 using the saved daily series, start at analyze_reliability_evidence.py and retain the saved external files.
 
+    python src/run_adaptive_conformal.py --reuse-rolling
+    python src/analyze_adaptive_conformal.py
+    python src/audit_origin_flow.py
     python src/analyze_rts_reserve_level.py
     python src/analyze_rts_reserve_level.py --error-scale 0.5
     python src/analyze_underforecast_drivers.py
@@ -64,6 +67,13 @@ using the saved daily series, start at analyze_reliability_evidence.py and retai
     python src/replay_persistent.py --summarize
     python src/check_capacity_screen.py
     python src/compare_hourly_headroom.py
+    python src/advance_thresholds.py
+    python src/availability_ablation.py
+    python src/screen_transition.py
+    python src/check_transition.py
+    python src/compare_screens.py
+    python src/paired_screens.py
+    python src/plot_screening.py
     python src/plot_diagnostic.py
     python src/plot_rts_reserve_level.py
     python src/plot_headroom_answer.py
@@ -78,6 +88,41 @@ run_adaptive_conformal.py without --reuse-rolling regenerates those separate fil
 warm-up protocol. Do not substitute its scores for the matched-window analysis.
 
 3. Reading the outputs
+
+results/origin_flow.csv reconciles the 343,733 rolling origins with the 329,152 matched online origins.
+The 14,396 initialization rows and 185 origins in origin_wait.csv are disjoint. Release here is t+H.
+The separate 2024 comparison uses an additional six-hour delay. Run the v3 analysis from unchanged
+run_study.py and the frozen panel to retain the protocol hashes. With an edited file use a separate copy.
+
+Additional evidence tables in results/highs/reserve_level/evidence/:
+  warning_results.csv and warning_daily.csv: fixed (window=0) and rolling cutoffs, with prospective decisions.
+  availability_scores.csv and availability_ablation.csv: 384 paired histories. zero_random uses the exact
+  expected fraction of each tied date, zero_margin prioritizes the smallest signed spare capacity among ties.
+  transition_daily.csv and transition_validation.csv: every schedule, using only statuses and actual net load
+  for the estimate. The served-energy gap and actual dispatched outputs never enter the ceiling recursion.
+  transition_scores.csv: convolution on a 0.2 MW grid. No rounding of load or fractional capacities.
+  family_scores.csv and family_capture.csv: descending scores, stable chronological ties, 7/14/28/56/63 days.
+  mean_pct averages all capture fractions from one through the stated budget. Scale 100 means k=1.0.
+  native_events.csv and resource_events.csv: threshold detections with their own counts, before budget matching.
+  paired_screens.csv and outage_approximation.csv: paired 30-day date blocks and whole-path draws kept separate.
+  Calendar draws rank fixed historical scores again. They condition on the fitted reference distributions.
+  Approximation errors use the daily mean across 384 histories, then average the absolute difference over dates.
+
+Method sources and transfer to the test system:
+  screen_depth.py: Terren-Serrano and Ludkovski, 10.1016/j.apenergy.2025.125747. The implementation follows
+  arXiv:2309.11067 Eqs. 1-10 and the 550/1000 grid-wide net-load filter. One observation is one 24-hour day.
+  The empirical depth CDF and ordered pointwise depths give the same lexicographic order on this common grid.
+  The error_* variants apply both stages to forecast errors. No Texas scenario generation or zonal model is used.
+  screen_adequacy.py: Jiang et al., 10.1038/s41467-025-60264-9, upward terms of Eqs. 1-8. Reference and
+  comparison curves are forecast and realized net loads, with a common preceding hour.
+  screen_peaks.py: Cheyette et al., 10.1088/2516-1083/aea1d3, Sec. 2.3.2. Count annual top hours by day.
+  screen_events.py: Biewald et al., 10.1088/2753-3751/adcf29, Sec. 3.2. Signed modified Otero residual-load severity.
+  screen_drought.py: Kittel and Schill, 10.1038/s43247-026-03251-2. Longest-first non-overlapping windows and
+  14 relative thresholds on one leap year. Daily order uses the mass of the largest intersecting event.
+  screen_flash.py: Lin et al., 10.1038/s41558-026-02753-3. Wind and PV flags use an annual local reference.
+  Both drought methods use the available RTS record in place of the multi-year climate baseline.
+  These are implementations of the screening components on the archived network, with different input data,
+  reference periods and comparison units from the original studies. Native event counts are reported separately.
 
 The directory results/highs/reserve_level/ contains the following records:
 
