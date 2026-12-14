@@ -1,0 +1,155 @@
+Assessing supply shortfalls after day-ahead unit commitment: Net load forecast errors versus ramps
+
+REPRODUCTION MATERIALS
+
+Work in an extracted copy, from the directory containing this file. The archive contains frozen inputs,
+scripts, schedules and analysis records. SHA256SUMS.txt covers every other entry, including this guide.
+The paper reports what happened on specific input series and stored schedules. The number of schedules,
+contingencies or simulations is not the number of independent observed operating years.
+
+1. Environment and provenance
+
+Use Python 3.12 and run python -m pip install -r requirements.txt. The listed versions form the reanalysis
+environment. The original US study recorded Python 3.11.9 in results/rolling_experiment_protocol_v3.json.
+HiGHS 1.15.1 was used for mixed-integer scheduling and linear redispatch. SCIP is not required. In PowerShell:
+
+    $env:HIGHS_THREADS = '1'
+    $env:OPENBLAS_NUM_THREADS = '1'
+    $env:OMP_NUM_THREADS = '1'
+    $env:PYTHONIOENCODING = 'utf-8'
+
+The new dispatch checks used single-thread workers. Worker count, solver version, search history and wall-time
+limits can change incumbent commitments. Reanalysis of the recorded schedules is distinct from reoptimization.
+The two archived unlimited-time sensitivity runs report their own settings in the solver protocols.
+The equal-reserve module supplies shared input routines. The reserve-level trajectories do not use its
+experimental commitment-repair heuristic.
+
+RTS-GMLC: credit DOE/NREL/ALLIANCE. Source https://github.com/GridMod/RTS-GMLC at revision
+3ece0d3725c844056132393ee252b3083dd4eab4. Selected files and the complete upstream use notice are in
+data/raw/rts_gmlc/source/. Keep that notice with every copy. For raw input hashes and source URLs see
+data/raw/source_manifest.json. Dates in the network are zero-based days of 2020. Only 90--365 are scored.
+
+US inputs: data/processed/ contains derived EIA electricity, day-ahead demand and NOAA Global Hourly panels.
+Raw bulk downloads are not duplicated. Sources: https://www.eia.gov/opendata/bulk/EBA.zip and
+https://www.ncei.noaa.gov/access/services/data/v1. The data manifest lists the weather station/year extracts.
+For a fresh download in a separate copy: python src/prepare_open_data.py --datasets eia noaa, followed by
+process_eia_data.py, process_eia_forecast.py, process_noaa_data.py, prepare_study_panel.py and audit_study_panel.py
+in src/. Provider revisions may differ from the frozen extracts.
+
+European inputs: Bundesnetzagentur | SMARD.de, https://www.smard.de/en/downloadcenter/download-market-data,
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/. Hourly observations and forecasts are aligned on UTC,
+differenced and aggregated. Results are adaptations, not official SMARD indicators. The hourly series, weekly
+URLs and SHA-256 digests of the locally serialized weekly JSON records are in results/external_residual/.
+Use external_residual_load.py --download only for a separate download; no weekly JSON files are needed offline.
+
+2. Offline reanalysis, no new scheduling
+
+Run these commands in order. They overwrite derived results, not the archived schedules. For a short check
+using the saved daily series, start at analyze_reliability_evidence.py and retain the saved external files.
+
+    python src/analyze_rts_reserve_level.py
+    python src/analyze_rts_reserve_level.py --error-scale 0.5
+    python src/analyze_underforecast_drivers.py
+    python src/analyze_rule_sensitivity.py
+    python src/analyze_headroom_answer.py
+    python src/analyze_rts_deliverability.py
+    python src/analyze_rts_sequential.py
+    python src/analyze_rts_sequential.py --extended
+    python src/analyze_rts_solver_sensitivity.py
+    python src/analyze_rts_solver_sensitivity.py --extended
+    python src/external_residual_load.py
+    python src/analyze_reliability_evidence.py
+    python src/check_advance_screen.py
+    python src/analyze_reliability_evidence.py --common
+    python src/replay_persistent.py --summarize
+    python src/check_capacity_screen.py
+    python src/compare_hourly_headroom.py
+    python src/plot_diagnostic.py
+    python src/plot_rts_reserve_level.py
+    python src/plot_headroom_answer.py
+    python src/plot_ba_figures.py
+
+The optional US model reconstruction starts with python src/run_study.py. From the saved v3 forecasts use
+python src/analyze_results.py, python src/run_adaptive_conformal.py --reuse-rolling,
+python src/analyze_adaptive_conformal.py, python src/analyze_ba_level_frontier.py and
+python src/analyze_ba_underforecast.py. The last script uses the saved adaptive_<area>_24h.csv.gz files for
+an auxiliary midnight-origin comparison, not for the all-day correlation and overlap in the paper. Running
+run_adaptive_conformal.py without --reuse-rolling regenerates those separate files and uses a different
+warm-up protocol. Do not substitute its scores for the matched-window analysis.
+
+3. Reading the outputs
+
+The directory results/highs/reserve_level/ contains the following records:
+
+  full/ and full_err050/      18 and 9 sequential policies, respectively. Each policy has one hourly CSV and
+                              one NPZ (status and realized unit output) per scored day. initial_state.json
+                              precedes the first scored day. Means, paired contrasts, choice frequencies and
+                              interpolation weights are in reserve_level_*. The error oracle, realized ramps
+                              and all wind_rule_x* scalings are retrospective controls, not prospective offers.
+                              The halved-error grid contains only rolling policies, so its frontier_adjusted
+                              table has column names but no non-rolling policies to interpolate against the grid.
+                              Rank correlations are undefined for constant series (zero targets or zero loss);
+                              shares of zero total loss are also undefined. The corresponding fields are blank.
+  evidence/                   joint, capture, capture_checks, capture_intervals, fixed_counts and screen_*
+                              give counts, equal-effort rankings, comparisons with unanticipated ramps,
+                              physical components, solver sensitivity and the chronological threshold test.
+                              direct, operating, cost_contrast, temporal, breakpoints, influence and delete_month
+                              give paired contrasts, accounting and economic sensitivity. Loss is MWh; costs
+                              are dollars. The daily 10,000-dollar calculation is not a rounded grid lookup.
+                              capacity_* compares exact independent availability convolutions with sampled
+                              deficits and evaluates rankings of total loss and net change from intact loss.
+                              hourly_headroom* compares daily requests with hourly scheduled headroom,
+                              including 30-day deletions and the same 384 matched availability histories.
+  common_state/               Three one-day interventions per date. targets.csv records the most recent
+                              admissible error label. starts.npy contains the status, realized output and
+                              elapsed duration of each unit from the preceding rolling day. A refined CSV
+                              includes both objective values and gaps. See evidence/common_*.csv for results.
+  security/                   uncapped.csv compares seven initial requests with no deployment cap. The
+                              compressed hourly records contain intact and aggregated single-trip losses,
+                              counts and weights, not individual case rows. replay_security.py reruns all cases.
+  persistent/                 One daily file per matched availability history. summary.csv reports Monte Carlo
+                              standard errors, path quantiles and percentages of pooled lost energy. Independent
+                              histories share one weather record and the same three fixed commitment paths.
+                              intact.csv reproduces the zero-outage limit. No recommitment or replacement units.
+
+The US tables use results/rolling_*_v3.*, adaptive_conformal_*, ba_level_frontier/full/ and ba_underforecast/.
+European annual and pooled results are in results/external_residual/. Plot files are written under
+article/ress/figures/. The LaTeX submission is separate; its tables are typeset rather than executable code.
+
+4. Optional fresh optimization (expensive)
+
+Preserve the supplied archive. For an independent run create a NEW working directory with copies of src/,
+data/ and requirements.txt, and an empty results/ directory. Run from this new root. Do not mix cached and
+fresh commitments. The launcher starts background processes; wait for each batch to finish and verify 276
+days per trajectory before analyzing. Alternatively run the listed policies one by one using the Python CLI.
+
+    python src/run_rts_deliverability.py
+    python src/run_rts_deliverability.py --headroom-share 0.1
+    python src/run_rts_reserve_level.py --initialize
+    python src/run_rts_reserve_level.py --list
+    foreach ($policy in ((python src/run_rts_reserve_level.py --list) -split ' ')) {
+        python src/run_rts_reserve_level.py --policy $policy
+    }
+    python src/run_rts_reserve_level.py --initialize --error-scale 0.5
+    foreach ($policy in ((python src/run_rts_reserve_level.py --list --error-scale 0.5) -split ' ')) {
+        python src/run_rts_reserve_level.py --policy $policy --error-scale 0.5
+    }
+    python src/analyze_rts_reserve_level.py
+    python src/analyze_rts_reserve_level.py --error-scale 0.5
+    python src/run_common_state.py --workers 5
+    python src/run_common_state.py --workers 2 --refine
+    python src/replay_security.py --fixed
+    python src/replay_security.py
+    python src/run_rts_sequential.py
+    python src/run_rts_sequential.py --sensitivity-gap 0.005 --sensitivity-days 30
+    python src/run_rts_sequential.py --sensitivity-gap 0.005 --sensitivity-days 30 --resume --extend
+    python src/analyze_reliability_evidence.py
+    python src/check_advance_screen.py
+    python src/analyze_reliability_evidence.py --common
+    python src/replay_persistent.py --workers 7 --paths 384
+    python src/check_capacity_screen.py
+
+The original one-day jobs were batched with --partition first and --partition remaining (seven and five
+workers) and refined with two workers. The unpartitioned command covers the same policy/date set. Refinement
+uses the original rolling plan as a start, never realized loss as a selection criterion. Cached one-day and
+availability jobs are skipped on restart. Use independent folders when changing model assumptions or seeds.
