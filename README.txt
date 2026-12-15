@@ -1,6 +1,6 @@
 Assessing supply shortfalls after day-ahead unit commitment: Net load forecast errors versus ramps
 
-REPRODUCTION MATERIALS v1.1.0
+REPRODUCTION MATERIALS v1.2.0
 
 Work in an extracted copy, from the directory containing this file. The archive contains frozen inputs,
 scripts, schedules and analysis records. SHA256SUMS.txt covers every other entry, including this guide.
@@ -64,6 +64,7 @@ using the saved daily series, start at analyze_reliability_evidence.py and retai
     python src/analyze_reliability_evidence.py
     python src/check_advance_screen.py
     python src/analyze_reliability_evidence.py --common
+    python src/verify_common_dispatch.py
     python src/replay_persistent.py --summarize
     python src/check_capacity_screen.py
     python src/compare_hourly_headroom.py
@@ -148,7 +149,17 @@ The directory results/highs/reserve_level/ contains the following records:
   common_state/               Three one-day interventions per date. targets.csv records the most recent
                               admissible error label. starts.npy contains the status, realized output and
                               elapsed duration of each unit from the preceding rolling day. A refined CSV
-                              includes both objective values and gaps. See evidence/common_*.csv for results.
+                              includes both objective values and gaps. The top level preserves the 828
+                              original results. certified/ contains 188 follow-up results for the original
+                              gaps above 1%, with binary plans for 176 selected candidates. The other 12
+                              keep the original feasible solution with an improved lower bound.
+  evidence/common_accuracy.csv   Original and final bounds, objectives, costs and ENS for each policy and day.
+  evidence/common_strata.csv     W minus H, retaining membership in the original 176 and 100 days. Paired
+                                 circular blocks of the complete chronology are filtered after sampling.
+  evidence/common_channels.csv   W minus H by target change and by the occurrence of realized shortfalls.
+  full/reserve_level_decisions.csv and evidence/temporal.csv use the seven prices in decision_prices.py
+  for the decision figure and period comparison. The temporal file also records 3,000 dollars per MWh
+  for a separate comparison with reduced forecast errors. Selection shares use 2,000 paired draws.
   security/                   uncapped.csv compares seven initial requests with no deployment cap. The
                               compressed hourly records contain intact and aggregated single-trip losses,
                               counts and weights, not individual case rows. replay_security.py reruns all cases.
@@ -183,6 +194,10 @@ days per trajectory before analyzing. Alternatively run the listed policies one 
     python src/analyze_rts_reserve_level.py --error-scale 0.5
     python src/run_common_state.py --workers 5
     python src/run_common_state.py --workers 2 --refine
+    python src/refine_common.py --workers 8 --seconds 600
+    python src/refine_common.py --workers 8 --seconds 600 --lines 84 108 39 29
+    python src/refine_common.py --workers 4 --seconds 1800 --lines 84 108 39 29 --extend
+    python src/verify_common_dispatch.py
     python src/replay_security.py --fixed
     python src/replay_security.py
     python src/run_rts_sequential.py
@@ -198,3 +213,18 @@ The original one-day jobs were batched with --partition first and --partition re
 workers) and refined with two workers. The unpartitioned command covers the same policy/date set. Refinement
 uses the original rolling plan as a start, never realized loss as a selection criterion. Cached one-day and
 availability jobs are skipped on restart. Use independent folders when changing model assumptions or seeds.
+
+The three refinement commands operate only on unresolved cases. Each pass starts from the recorded state
+and target. With the RTS unit parameters, each online operating range fits within one hourly ramp, so
+available upward headroom equals the online rating minus output. Integer startup and shutdown restrictions
+are retained. The first relaxation uses total power balance. The next uses selected transfer limits
+(zero-based branch rows) and permits the most favourable locations of emergency slack for each inequality.
+The last adds limits binding when the previous plan is priced on the original network. No relaxed dispatch
+enters the cost or ENS results. Each candidate commitment is priced with the original nodal formulation
+and every branch limit. The lower bound is the largest valid bound obtained for that same day and target.
+The upper bound is the lower full-network objective of the existing solution and candidate. The relative
+gap is (upper minus lower) divided by the absolute upper bound. Only results meeting 1% are written to
+certified/. If a new run reports a pending case, repeat the --extend command with a longer time limit.
+The work/ directory holds temporary starts for unresolved cases. Only final records are archived.
+verify_common_dispatch.py rebuilds all states and targets, checks the recorded bounds, fixes the new
+binary schedules in the original formulation, and repeats the 24 hourly dispatches for each selected plan.

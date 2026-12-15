@@ -1,6 +1,6 @@
 # Supply shortfalls after day-ahead unit commitment
 
-[Download the full replication archive (95.2 MB)](https://raw.githubusercontent.com/zhengyidandawn/uc-supply-shortfalls/v1.1.0/Reproducibility_Materials.zip) · [Version v1.1.0](https://github.com/zhengyidandawn/uc-supply-shortfalls/tree/v1.1.0) · [Reproduction guide](README.txt)
+[Download the full replication archive (95.7 MB)](https://raw.githubusercontent.com/zhengyidandawn/uc-supply-shortfalls/v1.2.0/Reproducibility_Materials.zip) · [Version v1.2.0](https://github.com/zhengyidandawn/uc-supply-shortfalls/tree/v1.2.0) · [Reproduction guide](README.txt)
 
 Which historical operating days account for the most unserved energy after generators have been scheduled? This repository accompanies *Assessing supply shortfalls after day-ahead unit commitment: Net load forecast errors versus ramps*.
 
@@ -12,7 +12,21 @@ The study compares net load forecast errors, unanticipated upward ramps and obse
 | Hourly scheduled headroom, intact fleet | 99.8% | 43.8% | 16.4% |
 | Hourly scheduled headroom, persistent outages | 65.5% | 35.0% | 13.2% |
 
-The last row pools ENS across 384 matched histories of generator failures and repairs. The expected deficit from rated capacity covers 71.5% of pooled ENS. A zero-outage calculation with spare margin breaking ties covers 70.7%. Adding startup and shutdown limits to the availability calculation gives 71.9%. Its main benefit is in estimating severity. The mean absolute error against the daily average of 384 dispatch histories falls from 25.64 to 11.73 MWh at the base target.
+The last row pools ENS across 384 matched histories of generator failures and repairs. Ranking by expected deficit using unit ratings captures 71.53% of pooled ENS. A zero-outage calculation with spare margin breaking ties covers 70.7%. Accounting for startup and shutdown limits raises the share to 71.89%, a gain of 0.36 percentage points. On the base schedule these limits reduce the mean absolute error in estimating daily expected ENS from 25.64 to 11.73 MWh (54%).
+
+## New in v1.2.0
+
+The three one-day policies now meet a 1% relative scheduling objective gap on all 276 dates. We extended the search on the 188 cases above target while holding dates, initial unit states, forecasts and requests fixed. The [case records](results/highs/reserve_level/evidence/common_accuracy.csv) preserve both sets of bounds and outcomes. The [dispatch check](src/verify_common_dispatch.py) rebuilds initial states and verifies all newly selected commitments on the original network.
+
+| Original date group | Dates | Wind minus historical target (MW) | Operating cost before (USD/day) | Operating cost after (USD/day) | ENS after (MWh/day) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| All three met the gap | 176 | −166 | −9,541 | −9,541 | −4.77 |
+| At least one above the gap | 100 | +260 | +117,313 | +117,075 | −34.19 |
+| All dates | 276 | −12 | +36,420 | +36,334 | −15.43 |
+
+Each entry compares the wind-conditioned rule with the historical rule. See the [paired intervals](results/highs/reserve_level/evidence/common_strata.csv) and the [breakdown by request and shortfall occurrence](results/highs/reserve_level/evidence/common_channels.csv). The 1% gap concerns the forecast scheduling objective. Realized costs and ENS come from the subsequent hourly dispatches.
+
+The [policy selection frequencies](results/highs/reserve_level/full/reserve_level_decisions.csv) and [period comparison](results/highs/reserve_level/evidence/temporal.csv) use the same [seven prices](src/decision_prices.py) from 1,000 to 100,000 USD/MWh. At 2,500 USD/MWh the least-cost multiplier is 1.4, just above the [switching price](results/highs/reserve_level/evidence/breakpoints.csv) of 2,399 USD/MWh for the increase from 1.2 to 1.4.
 
 ## New in v1.1.0
 
@@ -22,8 +36,8 @@ The last row pools ENS across 384 matched histories of generator failures and re
 
 ## Reproduce the comparison
 
-1. Download **[Reproducibility_Materials.zip](https://raw.githubusercontent.com/zhengyidandawn/uc-supply-shortfalls/v1.1.0/Reproducibility_Materials.zip)** from this tag. It contains the scripts, input series, unit schedules, failure histories and derived results. The earlier [v1.0.0 release](https://github.com/zhengyidandawn/uc-supply-shortfalls/releases/tag/v1.0.0) is retained for version history.
-2. Compare the ZIP's SHA-256 digest with [the published checksum](Reproducibility_Materials.zip.sha256). Extract it into an empty folder. The enclosed `SHA256SUMS.txt` lists checksums for the 16,365 other files in the archive.
+1. Download **[Reproducibility_Materials.zip](https://raw.githubusercontent.com/zhengyidandawn/uc-supply-shortfalls/v1.2.0/Reproducibility_Materials.zip)** from this tag. It contains the scripts, input series, unit schedules, failure histories and derived results. The earlier [v1.1.0 archive](https://github.com/zhengyidandawn/uc-supply-shortfalls/tree/v1.1.0) remains available.
+2. Compare the ZIP's SHA-256 digest with [the published checksum](Reproducibility_Materials.zip.sha256). Extract it into an empty folder. The enclosed `SHA256SUMS.txt` lists checksums for the 16,736 other files in the archive.
 3. Use Python 3.12 in a fresh environment. From the extracted folder, run the following commands to recompute the three hourly headroom tables from the saved schedules.
 
 ```text

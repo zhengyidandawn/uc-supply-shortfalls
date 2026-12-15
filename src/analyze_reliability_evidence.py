@@ -8,13 +8,13 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from scipy.stats import rankdata
+from decision_prices import SENSITIVITY_GRID
 
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / "results" / "highs" / "reserve_level"
 OUT = BASE / "evidence"
 SEED = 20261214
-WEIGHTS = (1000, 2500, 3000, 5000, 10000, 20000, 50000, 100000)
 
 
 def blocks(count, width=30):
@@ -127,7 +127,7 @@ def decisions():
         cost, loss = [candidates.pivot(index="day", columns="policy", values=metric)
                       for metric in ("cost_dollars", "unserved_mwh")]
         breakpoints.extend([dict(case=case, **entry) for entry in envelope(cost.mean(), loss.mean())])
-        for value in WEIGHTS:
+        for value in SENSITIVITY_GRID:
             score = cost + value * loss
             train, test = score.iloc[:138], score.iloc[138:]
             choice = train.mean().idxmin()
@@ -147,7 +147,7 @@ def decisions():
                 retained = score.drop(score.index[start:start + 30])
                 influence.append(dict(case=case, voll=value, omit_start=start + 90, best=retained.mean().idxmin()))
     savings = [dict(voll=value, **delta(schedules["full", value] - schedules["full_err050", value]))
-               for value in WEIGHTS]
+               for value in SENSITIVITY_GRID]
     for table, name in [(choices, "temporal"), (savings, "later_savings"), (diagnostics, "influence"),
                         (breakpoints, "breakpoints"), (influence, "delete_month")]:
         pd.DataFrame(table).to_csv(OUT / f"{name}.csv", index=False)
@@ -243,25 +243,24 @@ def direct_contrasts():
 
 
 def common():
+    from common_accuracy import read_case, report_strata
     folder = BASE / "common_state"
     targets = pd.read_csv(folder / "targets.csv", index_col="day")
-    results = []
+    results, audit = [], []
     for policy in ("ramp95", "history90", "wind90"):
         paths = sorted(folder.glob(f"{policy}_*.csv"))
         assert len(paths) == 276, (policy, len(paths))
         for path in paths:
-            frame = pd.read_csv(path)
-            day = int(frame.day.iloc[0])
+            day = int(path.stem.split("_")[-1])
+            frame, row, previous = read_case(path, targets.at[day, policy])
+            audit.append(row)
+            assert frame.day.eq(day).all()
             assert np.array_equal(frame.hour, np.arange(day * 24, day * 24 + 24))
             assert (frame.policy == policy).all()
             assert frame.schedule_relative_gap.nunique() == 1
             assert frame.schedule_objective.nunique() == 1
             assert (frame.forecast_upward_headroom_mw + frame.forecast_headroom_gap_mw >= frame.target_mw - .001).all()
             assert frame.unserved_mwh.ge(-1e-6).all() and frame.cost_dollars.notna().all()
-            if "initial_gap" in frame:
-                np.testing.assert_allclose(frame.schedule_objective, np.minimum(frame.initial_objective, frame.second_objective))
-            else:
-                assert frame.schedule_relative_gap.iloc[0] <= .03, (policy, day, "needs refinement")
             np.testing.assert_allclose(frame.target_mw, targets.at[day, policy], atol=1e-6)
             error = targets.at[day, "error"]
             target = frame.target_mw.mean()
@@ -271,17 +270,19 @@ def common():
                                 cost=frame.cost_dollars.sum(), energy=frame.unserved_mwh.sum(),
                                 scheduled=frame.forecast_upward_headroom_mw.mean(),
                                 events=int(frame.unserved_mwh.max() > .01), hours=(frame.unserved_mwh > .01).sum(),
-                                refined=int("initial_gap" in frame), selected=int(frame.second_selected.iloc[0]) if "second_selected" in frame else 0,
-                                original_gap=frame.initial_gap.iloc[0] if "initial_gap" in frame else frame.schedule_relative_gap.iloc[0],
+                                refined=int("initial_gap" in previous), selected=int(previous.get("second_selected",False)),
+                                original_gap=previous.get("initial_gap",previous.schedule_relative_gap),
+                                extended=int(row["rerun"]), replaced=int(row["replaced"]),
                                 gap=frame.schedule_relative_gap.iloc[0], retry=int(frame.schedule_retried.iloc[0]),
                                 capped=int(frame.schedule_status.iloc[0] == "Time limit reached")))
     data = pd.DataFrame(results)
     assert not data.duplicated(["day", "policy"]).any()
     assert data.groupby("day").size().eq(3).all() and set(data.day) == set(range(90, 366))
+    report_strata(audit, OUT, blocks)
     data["daily_score"] = data.cost + 10000 * data.energy
     data.to_csv(OUT / "common_daily.csv", index=False)
     report = data.groupby("policy").mean(numeric_only=True)
-    counts = ["events", "hours", "capped", "retry", "refined", "selected"]
+    counts = ["events", "hours", "capped", "retry", "refined", "selected", "extended", "replaced"]
     report[counts] = data.groupby("policy")[counts].sum()
     report["max_gap"] = data.groupby("policy").gap.max()
     report.to_csv(OUT / "common_summary.csv")

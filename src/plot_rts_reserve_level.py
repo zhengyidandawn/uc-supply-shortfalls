@@ -13,6 +13,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from matplotlib.colors import LinearSegmentedColormap
+from decision_prices import VOLL_GRID
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / 'results'
@@ -122,12 +123,14 @@ def coverage_figure(network, folder):
 
 def decision_figure(network, folder, block):
     table = pd.read_csv(network / 'reserve_level_decisions.csv', index_col=0)
+    if tuple(table.index) != VOLL_GRID:
+        raise ValueError('Recompute the policy decisions using the shared VOLL grid.')
     shares = pd.DataFrame([json.loads(value) for value in table[f'choice_shares_{block}d']], index=table.index)
     shares = shares.fillna(0).T.sort_index() * 100
     np.testing.assert_allclose(shares.sum(), 100.)
     figure, axis = plt.subplots(figsize=(3.47, 2.42), layout='constrained')
     palette = LinearSegmentedColormap.from_list('shares', ['#f6f9fb', '#87becb', '#10486f'])
-    axis.imshow(shares, cmap=palette, vmin=0, vmax=75, aspect='auto', interpolation='none')
+    axis.imshow(shares, cmap=palette, vmin=0, vmax=100, aspect='auto', interpolation='none')
     axis.set_xticks(range(len(table)), [f'{value / 1000:g}' for value in table.index])
     axis.set_yticks(range(len(shares)), [f'{int(name[-3:]) / 100:.1f}' for name in shares.index])
     axis.set_xlabel('Value of lost load (thousand $/MWh)')
@@ -136,8 +139,8 @@ def decision_figure(network, folder, block):
         value = shares.iloc[row, column]
         if value > 0:
             label = Decimal(str(round(value, 4))).quantize(Decimal('.1'), rounding=ROUND_HALF_UP)
-            axis.text(column, row, str(label), va='center', ha='center', color='white' if value >= 50 else '#132b40',
-                      fontsize=7.8, weight='semibold' if value >= 50 else 'normal')
+            axis.text(column, row, str(label), va='center', ha='center', color='white' if value >= 67 else '#132b40',
+                      fontsize=7.8, weight='bold' if shares.index[row] == table.best_level.iloc[column] else 'normal')
     axis.set_xticks(np.arange(.5, len(table), 1), minor=True)
     axis.set_yticks(np.arange(.5, len(shares), 1), minor=True)
     axis.grid(which='minor', color='white', linewidth=1.)

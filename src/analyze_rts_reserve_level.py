@@ -7,12 +7,13 @@ import json
 import numpy as np
 import pandas as pd
 
+from decision_prices import VOLL_GRID
+
 from run_rts_reserve_level import (CURTAILMENT, OUTPUT, RELATIVE_GAP, RULE_LEVELS, SCENARIO_LEVELS, TEST_START,
                                    LEVELS, folder_name, level_name, rule_name)
 
 SEED = 20261125
 BLOCKS = (7, 30)
-WEIGHTS = (1_000, 2_000, 5_000, 10_000, 20_000, 50_000)
 FRONTIER = [level_name(level) for level in sorted(set(LEVELS) | set(SCENARIO_LEVELS))]
 RULES = [rule_name(level) for level in RULE_LEVELS]
 REFERENCES = ("online", "trailing", "oracle", "oracle_scaled", "error_oracle", *RULES)
@@ -218,7 +219,7 @@ def main():
                                      difference=mean(metric, policy) - reference(), lower_95=low, upper_95=high))
 
     decisions = []
-    for weight in WEIGHTS:
+    for weight in VOLL_GRID:
         scores = np.array([mean("cost_dollars", policy) + weight * mean("unserved_mwh", policy) for policy in frontier])
         record = dict(value_of_lost_load=weight, best_level=frontier[int(np.argmin(scores))])
         for block in BLOCKS:
