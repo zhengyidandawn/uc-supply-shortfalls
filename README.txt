@@ -1,6 +1,8 @@
 Assessing supply shortfalls after day-ahead unit commitment: Net load forecast errors versus ramps
 
-REPRODUCTION MATERIALS v1.2.0
+REPRODUCTION MATERIALS
+
+Study repository: https://github.com/zhengyidandawn/uc-supply-shortfalls
 
 Work in an extracted copy, from the directory containing this file. The archive contains frozen inputs,
 scripts, schedules and analysis records. SHA256SUMS.txt covers every other entry, including this guide.
@@ -153,6 +155,13 @@ The directory results/highs/reserve_level/ contains the following records:
                               original results. certified/ contains 188 follow-up results for the original
                               gaps above 1%, with binary plans for 176 selected candidates. The other 12
                               keep the original feasible solution with an improved lower bound.
+  evidence/paired_reserve_days.csv   Section S6: one row per date for rolling targets 1.4 and 1.7. Gaps are
+                              percentages. within_gap requires both final gaps to be at most 1%. A shortfall
+                              day has at least one hour with ENS above 0.01 MWh. The 217 retained dates include
+                              seven of eight shortfall days at 1.4 and both at 1.7. The 1.7 gap on 9 May 2020
+                              is 1.6592%. ENS reduction is 1.4 minus 1.7; cost increase is 1.7 minus 1.4.
+                              In direct.csv both differences are 1.7 minus 1.4. To express the ENS interval
+                              as a reduction, negate the two endpoints and reverse their order.
   evidence/common_accuracy.csv   Original and final bounds, objectives, costs and ENS for each policy and day.
   evidence/common_strata.csv     W minus H, retaining membership in the original 176 and 100 days. Paired
                                  circular blocks of the complete chronology are filtered after sampling.

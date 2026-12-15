@@ -1,6 +1,6 @@
 # Supply shortfalls after day-ahead unit commitment
 
-[Download the full replication archive (95.7 MB)](https://raw.githubusercontent.com/zhengyidandawn/uc-supply-shortfalls/v1.2.0/Reproducibility_Materials.zip) · [Version v1.2.0](https://github.com/zhengyidandawn/uc-supply-shortfalls/tree/v1.2.0) · [Reproduction guide](README.txt)
+[Source code](src/) · [Results](results/) · [Daily reserve comparison](results/highs/reserve_level/evidence/paired_reserve_days.csv) · [Reproduction guide](README.txt) · [Download full replication archive](https://raw.githubusercontent.com/zhengyidandawn/uc-supply-shortfalls/main/Reproducibility_Materials.zip)
 
 Which historical operating days account for the most unserved energy after generators have been scheduled? This repository accompanies *Assessing supply shortfalls after day-ahead unit commitment: Net load forecast errors versus ramps*.
 
@@ -14,9 +14,21 @@ The study compares net load forecast errors, unanticipated upward ramps and obse
 
 The last row pools ENS across 384 matched histories of generator failures and repairs. Ranking by expected deficit using unit ratings captures 71.53% of pooled ENS. A zero-outage calculation with spare margin breaking ties covers 70.7%. Accounting for startup and shutdown limits raises the share to 71.89%, a gain of 0.36 percentage points. On the base schedule these limits reduce the mean absolute error in estimating daily expected ENS from 25.64 to 11.73 MWh (54%).
 
-## New in v1.2.0
+## Reserve requirements on the same dates
 
-The three one-day policies now meet a 1% relative scheduling objective gap on all 276 dates. We extended the search on the 188 cases above target while holding dates, initial unit states, forecasts and requests fixed. The [case records](results/highs/reserve_level/evidence/common_accuracy.csv) preserve both sets of bounds and outcomes. The [dispatch check](src/verify_common_dispatch.py) rebuilds initial states and verifies all newly selected commitments on the original network.
+The [daily comparison](results/highs/reserve_level/evidence/paired_reserve_days.csv) pairs the rolling targets at 1.4 and 1.7 times the forecast ramp by calendar date. It uses the [sequential schedules](results/highs/reserve_level/full/reserve_level_daily.csv). Each policy carries its own unit states forward. A shortfall day has at least one hour with more than 0.01 MWh of unserved energy.
+
+| Final scheduling gaps | Dates | Shortfall days at 1.4 | Shortfall days at 1.7 | ENS reduction (MWh/day) | Extra operating cost (USD/day) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| All dates | 276 | 8 | 2 | 5.24 | 68,765 |
+| Both at most 1% | 217 | 7 | 2 | 6.49 | 56,277 |
+| At least one above 1% | 59 | 1 | 0 | 0.66 | 114,697 |
+
+On 9 May 2020 the lower target left 38.77 MWh unserved. The higher target met demand but had a final gap of 1.6592%, so this date falls outside the 217-day subset. For the [paired intervals](results/highs/reserve_level/evidence/direct.csv), select `rolling_x170` minus `rolling_x140` and `sample=within_gap`. The table reports the reduction in ENS as a positive quantity.
+
+## One-day comparisons from common initial states
+
+The three one-day policies meet a 1% relative scheduling objective gap on all 276 dates. We extended the search on the 188 cases above target while holding dates, initial unit states, forecasts and requests fixed. The [case records](results/highs/reserve_level/evidence/common_accuracy.csv) preserve both sets of bounds and outcomes. The [dispatch check](src/verify_common_dispatch.py) rebuilds initial states and verifies all newly selected commitments on the original network.
 
 | Original date group | Dates | Wind minus historical target (MW) | Operating cost before (USD/day) | Operating cost after (USD/day) | ENS after (MWh/day) |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -28,7 +40,7 @@ Each entry compares the wind-conditioned rule with the historical rule. See the 
 
 The [policy selection frequencies](results/highs/reserve_level/full/reserve_level_decisions.csv) and [period comparison](results/highs/reserve_level/evidence/temporal.csv) use the same [seven prices](src/decision_prices.py) from 1,000 to 100,000 USD/MWh. At 2,500 USD/MWh the least-cost multiplier is 1.4, just above the [switching price](results/highs/reserve_level/evidence/breakpoints.csv) of 2,399 USD/MWh for the increase from 1.2 to 1.4.
 
-## New in v1.1.0
+## Historical screening and forecast evaluation
 
 - [Historical day selection](results/highs/reserve_level/evidence/family_capture.csv) includes high net load hours, residual load severity, renewable drought mass, eight functional depths, changes in adequacy and physical capacity comparisons. [The guide](README.txt) gives the source papers, adaptations and separate event counts.
 - [Hourly production limits](results/highs/reserve_level/evidence/transition_validation.csv) cover 27 schedules. [Outage estimates](results/highs/reserve_level/evidence/outage_approximation.csv) and [paired comparisons](results/highs/reserve_level/evidence/availability_ablation.csv) distinguish the effects of unit availability, tie breaking and transition limits.
@@ -36,8 +48,8 @@ The [policy selection frequencies](results/highs/reserve_level/full/reserve_leve
 
 ## Reproduce the comparison
 
-1. Download **[Reproducibility_Materials.zip](https://raw.githubusercontent.com/zhengyidandawn/uc-supply-shortfalls/v1.2.0/Reproducibility_Materials.zip)** from this tag. It contains the scripts, input series, unit schedules, failure histories and derived results. The earlier [v1.1.0 archive](https://github.com/zhengyidandawn/uc-supply-shortfalls/tree/v1.1.0) remains available.
-2. Compare the ZIP's SHA-256 digest with [the published checksum](Reproducibility_Materials.zip.sha256). Extract it into an empty folder. The enclosed `SHA256SUMS.txt` lists checksums for the 16,736 other files in the archive.
+1. Download **[Reproducibility_Materials.zip](https://raw.githubusercontent.com/zhengyidandawn/uc-supply-shortfalls/main/Reproducibility_Materials.zip)**. It contains the scripts, input series, unit schedules, failure histories and derived results.
+2. Compare the ZIP's SHA-256 digest with [the checksum](Reproducibility_Materials.zip.sha256). Extract it into an empty folder. The enclosed `SHA256SUMS.txt` lists checksums for every other file in the archive.
 3. Use Python 3.12 in a fresh environment. From the extracted folder, run the following commands to recompute the three hourly headroom tables from the saved schedules.
 
 ```text
@@ -60,6 +72,6 @@ In `hourly_headroom.csv`, select `case=full`, `scale=1.0` and `sample=all` for t
 
 ## Data sources and attribution
 
-- [RTS-GMLC](https://github.com/GridMod/RTS-GMLC/tree/3ece0d3725c844056132393ee252b3083dd4eab4) is credited to DOE/NREL/ALLIANCE. The release includes the original use notice in `data/raw/rts_gmlc/source/README.md`. Retain the complete notice with copies of the data.
+- [RTS-GMLC](https://github.com/GridMod/RTS-GMLC/tree/3ece0d3725c844056132393ee252b3083dd4eab4) is credited to DOE/NREL/ALLIANCE. The archive includes the original use notice in `data/raw/rts_gmlc/source/README.md`. Retain the complete notice with copies of the data.
 - The US analysis uses derived time series from the [US Energy Information Administration](https://www.eia.gov/opendata/) and [NOAA Global Hourly](https://www.ncei.noaa.gov/access/services/data/v1).
 - German and Austrian residual load data are adapted from [Bundesnetzagentur | SMARD.de](https://www.smard.de/en/downloadcenter/download-market-data) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Processing includes time alignment, differencing and daily aggregation.

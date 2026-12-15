@@ -232,9 +232,20 @@ def direct_contrasts():
                           ("wind_rule_x100", "rolling_x100"), ("wind_rule_x140", "rolling_x170"),
                           ("rolling_x140", "rolling_x100"), ("rolling_x170", "rolling_x140")]:
         left, right = [frame[frame.policy.eq(name)].set_index("day") for name in (first, second)]
+        within_gap = (left.schedule_relative_gap <= .01000001) & (right.schedule_relative_gap <= .01000001)
+        if (first, second) == ("rolling_x170", "rolling_x140"):
+            pairs = pd.DataFrame(index=left.index)
+            pairs["date"] = pd.Timestamp("2020-01-01") + pd.to_timedelta(pairs.index, unit="D")
+            pairs["within_gap"] = within_gap.astype(int)
+            for scale, policy in [(140, right), (170, left)]:
+                pairs[f"gap_pct_x{scale}"] = 100 * policy.schedule_relative_gap
+                pairs[f"shortfall_day_x{scale}"] = (policy.curtailment_hours > 0).astype(int)
+                pairs[f"ens_mwh_x{scale}"] = policy.unserved_mwh
+            pairs["ens_reduction_mwh"] = right.unserved_mwh - left.unserved_mwh
+            pairs["cost_increase_usd"] = left.cost_dollars - right.cost_dollars
+            pairs.to_csv(OUT / "paired_reserve_days.csv")
         for label, subset in [("all", left.index), ("without_pair", left.index.difference([116, 117])),
-                              ("within_gap", left.index[(left.schedule_relative_gap <= .01000001) &
-                                                        (right.schedule_relative_gap <= .01000001)]),
+                              ("within_gap", left.index[within_gap]),
                               ("first_half", left.index[:138]), ("second_half", left.index[138:])]:
             for metric in ("unserved_mwh", "cost_dollars", "realized_headroom_mw", "target_mw", "curtailment_hours"):
                 values = left.loc[subset, metric] - right.loc[subset, metric]
