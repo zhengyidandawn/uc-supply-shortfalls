@@ -1,0 +1,4 @@
+name,url,sha256
+pglib_opf_case30_ieee.m,https://raw.githubusercontent.com/power-grid-lib/pglib-opf/dc6be4b2f85ca0e776952ec22cbd4c22396ea5a3/pglib_opf_case30_ieee.m,cae3290639d989731d32428aacf30c0b918bc91db73bc54791f3aa62d3f76c70
+pglib_opf_case30_ieee__api.m,https://raw.githubusercontent.com/power-grid-lib/pglib-opf/dc6be4b2f85ca0e776952ec22cbd4c22396ea5a3/api/pglib_opf_case30_ieee__api.m,41f5a39b44607572e6207e4c66be6d63d12e09ba9146da5c5a29eab3899ace2d
+case30.json.gz,https://axavier.org/UnitCommitment.jl/0.4/instances/matpower/case30/2017-01-01.json.gz,e9708d4fb441bdd066fe44dc42ac4f25f89b739f3e87bff6ad727d2f9b642487

@@ -237,3 +237,56 @@ certified/. If a new run reports a pending case, repeat the --extend command wit
 The work/ directory holds temporary starts for unresolved cases. Only final records are archived.
 verify_common_dispatch.py rebuilds all states and targets, checks the recorded bounds, fixes the new
 binary schedules in the original formulation, and repeats the 24 hourly dispatches for each selected plan.
+
+5. Second network and independent dispatch windows
+
+Use 7-Zip or python -m zipfile -e Reproducibility_Materials.zip study to extract the archive. Large
+processed CSVs use lossless ZIP-LZMA. Work in the extracted folder with the environment in Section 1.
+Set HIGHS_THREADS, OPENBLAS_NUM_THREADS and OMP_NUM_THREADS to 1. Keep an untouched copy of the data.
+The input and method choices are in src/transfer_protocol.txt and src/transfer_holdout.txt. File hashes
+under results/highs/reserve_level/transfer/frozen.sha256 document the corresponding program contents.
+The network bounds were developed on the 2018 and 2019 records. The 2017 reliability outcomes were held
+out. The peak demand in 2017 had already been used to scale the two development years.
+
+Recompute the original-system mechanism and the second-network comparisons from the saved runs:
+
+    python src/transfer_mechanism.py
+    python src/transfer_analysis.py
+    python src/transfer_precision.py
+    python src/transfer_controls.py
+    python src/transfer_exhibits.py
+
+The last command writes four LaTeX tables and Fig. 10 under article/ress. To regenerate every network
+replay from archived commitments, make a separate working copy and rename the reference and windows
+subdirectories of results/highs/reserve_level/transfer before running these commands in sequence:
+
+    python src/transfer_reference.py --workers 4
+    python src/transfer_windows.py --workers 4
+    python src/transfer_timing.py
+
+Then repeat the five commands above. For fresh optimization, rename the schedules directory in that
+working copy as well, and first run python src/transfer_commitment.py --workers 6. Saved schedules use
+the derived bus, branch, unit and hourly input files. Optional python src/transfer_inputs.py retrieves
+new data from the providers and may reflect revisions. It is unnecessary for offline reanalysis.
+
+All paths in this paragraph are relative to results/highs/reserve_level/transfer. The scale column is
+100 times the reserve multiplier. Day zero is January 1 of the indicated year. Schedules have seven
+initialization days. Reference stores 64 complete chronological and single-area histories per case.
+Windows contains the masks, price vectors, estimates on all dates and independent corrected losses.
+comparisons.csv holds coverage, absolute errors, resampling intervals and event omissions. replay.csv
+compares the same paths and the four largest calendar losses. precision.csv checks a common analytical
+control variate. controls.csv covers zero warm-up and forecast-error lists. serial.csv records separate
+serial timings for the 2017 cases, including state generation, screening and warm-up. Other timings
+are from concurrent runs. Hardware, caches and background load affect elapsed time. choice.csv compares
+the seven values of lost load. Its switch is the first price of requested reserve at which k=1.7 loses
+optimality, in USD per MW per hour. relative_pct divides the worst excess cost across nonnegative
+premiums by the minimum cost at zero premium. These are conditional comparisons on existing commitments.
+
+Network and profile sources are enumerated in grid_sources.csv and smard_sources.csv. Adaptations use
+the IEEE PES Task Force PGLib-OPF v23.07 typical and API 30-bus cases, derived from Richard D. Christie,
+University of Washington Power Systems Test Case Archive, 1999. https://github.com/power-grid-lib/pglib-opf
+The network parameters and reference demands are adapted for linear flow and a half-rating stress test.
+Unit inputs use Xavier, Kazachkov, Yurdakul and Qiu, UnitCommitment.jl 0.4, MATPOWER case30/2017-01-01,
+https://doi.org/10.5281/zenodo.4269874 and https://doi.org/10.1109/TPWRS.2010.2051168. German hourly
+series 410, 411, 4359 and 4362 from Bundesnetzagentur | SMARD.de are time-aligned and scaled by reference
+bus demands. PGLib-OPF and SMARD data use https://creativecommons.org/licenses/by/4.0/.
