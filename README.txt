@@ -254,6 +254,7 @@ Recompute the original-system mechanism and the second-network comparisons from 
     python src/transfer_analysis.py
     python src/transfer_precision.py
     python src/transfer_controls.py
+    python src/transfer_selection_gain.py
     python src/transfer_exhibits.py
 
 The last command writes four LaTeX tables and Fig. 10 under article/ress. To regenerate every network
@@ -264,7 +265,7 @@ subdirectories of results/highs/reserve_level/transfer before running these comm
     python src/transfer_windows.py --workers 4
     python src/transfer_timing.py
 
-Then repeat the five commands above. For fresh optimization, rename the schedules directory in that
+Then repeat the six commands above. For fresh optimization, rename the schedules directory in that
 working copy as well, and first run python src/transfer_commitment.py --workers 6. Saved schedules use
 the derived bus, branch, unit and hourly input files. Optional python src/transfer_inputs.py retrieves
 new data from the providers and may reflect revisions. It is unnecessary for offline reanalysis.
@@ -281,6 +282,14 @@ are from concurrent runs. Hardware, caches and background load affect elapsed ti
 the seven values of lost load. Its switch is the first price of requested reserve at which k=1.7 loses
 optimality, in USD per MW per hour. relative_pct divides the worst excess cost across nonnegative
 premiums by the minimum cost at zero premium. These are conditional comparisons on existing commitments.
+
+For 2017, selection_gain.csv measures the contribution of window selection to the network estimate.
+The gap is the difference between full dispatch and the bound. Each history supplies its own gap and
+its correction on selected dates. Uniform selection of 37 out of 365 dates with exact corrections
+removes 37/365 of the gap in expectation. The benchmark uses this analytical expectation. The column
+advantage_mwh_day averages the excess correction over this benchmark, in MWh per day. paired_se is its
+standard error across 64 matched histories. pooled_error_pct compares annual energy after averaging
+over histories. history_p95_pct takes the 95th percentile of the individual absolute relative errors.
 
 Network and profile sources are enumerated in grid_sources.csv and smard_sources.csv. Adaptations use
 the IEEE PES Task Force PGLib-OPF v23.07 typical and API 30-bus cases, derived from Richard D. Christie,
